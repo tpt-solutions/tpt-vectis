@@ -1,0 +1,819 @@
+Design Spec 02 — tpt-vectis
+Project: tpt-vectis
+Role: Nova toolchain, asset factory, driver build system, compatibility repair layer
+Layer: Development-time / build-time infrastructure beside tpt-nova
+License: MIT
+Dependency policy: No Apache-only dependencies. Dual-licensed dependencies are acceptable only when a MIT/BSD/ISC-equivalent option is available.
+Status: Draft v0.2
+Primary target: Linux-first, cross-platform by construction
+1. Summary
+tpt-vectis is the factory layer for the Nova ecosystem.
+It is not merely a game asset pipeline. It is a general-purpose build, packaging, verification, and compatibility toolchain for tpt-nova as a real-time simulation runtime.
+tpt-nova runs worlds.
+tpt-vectis builds, shapes, validates, packages, and repairs those worlds.
+It supports:
+games
+simulations
+robotics
+digital twins
+scientific visualization
+AI training environments
+CAD/BIM/industrial visualization
+interactive AI-generated media
+The key idea:
+Nova should stay lean at runtime. Vectis does the heavy development-time work: importing, baking, compiling, verifying, distributing, and hotfixing.
+2. Naming Rule
+Every crate in the tpt-vectis repository/workspace must start with:
+tpt-vectis-
+
+Except the root facade crate may be:
+tpt-vectis
+
+Valid examples:
+tpt-vectis
+tpt-vectis-core
+tpt-vectis-dag
+tpt-vectis-cas
+tpt-vectis-pack
+tpt-vectis-driver
+tpt-vectis-compat
+tpt-vectis-license
+tpt-vectis-tessera
+tpt-vectis-eve
+tpt-vectis-cli
+tpt-vectis-watch
+tpt-vectis-nova
+
+Invalid examples:
+vectis-dag
+vectis-pack
+nova-pack
+tpt-driver
+tpt-compat
+
+3. Architectural Position
+The ecosystem should be split like this:
+tpt-vectis
+  Development-time factory.
+  Builds assets, drivers, schemas, compatibility packs, and runtime bundles.
+
+tpt-nova
+  Core real-time simulation runtime.
+  ECS, scheduler, world model, rendering abstraction, physics integration,
+  dynamic driver loading, safety boundaries.
+
+tpt-nova-games
+  Game-specific runtime extensions.
+  Input, animation, audio, UI, multiplayer conventions, game components.
+
+tpt-nova-sim
+  Simulation-specific runtime extensions.
+  Sensors, replay, deterministic time, robotics, datasets, agent training.
+
+tpt-nova-viz
+  Visualization-specific runtime extensions.
+  CAD/BIM, point clouds, volume rendering, measurement, annotation.
+
+The important boundary:
+Vectis is not a runtime dependency of shipped Nova apps by default.
+Nova should consume Vectis outputs, not Vectis itself.
+
+
+Runtime apps may optionally include a small hotfix client, but the full build pipeline stays outside the engine.
+4. Core Principle: Nova Is Not Just a Game Engine
+tpt-vectis must not assume "game" as the primary abstraction.
+Instead of hardcoding game concepts like:
+
+levels
+players
+weapons
+HUDs
+quests
+
+the core pipeline should operate on generic Nova concepts:
+
+worlds
+entities
+components
+systems
+drivers
+resources
+schemas
+assets
+simulation contracts
+domain packs
+
+Then domain repos provide their own schemas and conventions.
+Example:
+tpt-nova-games
+  defines PlayerController, AnimationGraph, AudioEmitter, HudWidget
+
+tpt-nova-sim
+  defines LidarSensor, RobotJoint, TimeSeriesSource, ReplayFrame
+
+tpt-nova-viz
+  defines PointCloud, CadAssembly, VolumeField, MeasurementAnchor
+
+tpt-vectis should be able to build all of them without knowing or caring which domain they belong to.
+5. Main Responsibilities
+tpt-vectis has seven major responsibilities.
+5.1. Asset Ingestion
+Import raw source material:
+meshes
+textures
+audio
+video
+shaders
+fonts
+scenes
+AI-generated media
+CAD/BIM files through optional adapters
+simulation datasets through optional adapters
+The core should define importer traits, not hardcode every format.
+5.2. Asset Shaping
+Transform raw inputs into runtime-ready forms:
+texture compression
+mesh cleanup
+LOD generation
+collision hull generation
+material normalization
+shader compilation
+audio preprocessing
+animation baking
+scene partitioning
+spatial index generation
+This is where AI-generated media becomes simulation-ready.
+5.3. Deterministic Build DAG
+Every build step is represented as a deterministic node in a content-addressed DAG.
+A node is defined by:
+
+input hashes
+tool version
+configuration hash
+target platform
+domain schema version
+output hash
+
+If nothing meaningful changes, nothing rebuilds.
+If one texture changes, only dependent materials, bundles, and previews rebuild.
+5.4. Driver Compilation
+tpt-vectis builds hot-swappable behavior modules for tpt-nova-drivers.
+Driver sources may come from:
+human-authored Rust
+restricted Rust subsets
+visual logic graphs
+AI-generated patches
+symbolic repair rules
+domain-specific behavior definitions
+Driver outputs may include:
+
+trusted native driver libraries
+sandboxed driver bytecode
+WASM drivers, if the chosen runtime passes license policy
+driver manifests
+schema migrations
+capability declarations
+verification reports
+rollback metadata
+
+The preferred long-term model is:
+first-party performance-critical drivers:
+  native or statically compiled
+
+third-party / AI-generated / hotfix drivers:
+  sandboxed portable driver modules
+
+5.5. Compatibility Repair
+This is the big differentiator.
+tpt-vectis should maintain a compatibility system that can quickly fix mismatches between:
+component schemas
+driver versions
+asset formats
+shader backends
+platform capabilities
+domain extension versions
+Nova runtime versions
+This is where the "dynamic driver" idea becomes practical.
+The goal is not random live code mutation.
+The goal is:
+Detect incompatibility, select or generate a safe adapter, verify it, package it, and hot-swap it at a frame boundary without rebuilding the whole app.
+5.6. Packaging
+tpt-vectis outputs Nova runtime bundles.
+Possible extension:
+.nova
+.nvpk
+
+Recommended name:
+.nvpk = Nova Pack
+
+A Nova Pack may contain:
+manifest
+schemas
+assets
+drivers
+driver migrations
+shader blobs
+compatibility adapters
+domain metadata
+signatures
+verification reports
+debug symbols, optional
+
+Runtime loading should be zero-copy where possible.
+5.7. Distributed Compute
+Heavy build steps can be delegated through tpt-tessera.
+Candidates:
+shader compilation
+texture compression
+light baking
+mesh simplification
+collision generation
+AI upscaling
+dataset preprocessing
+large-scale verification jobs
+But distribution must be optional.
+Local builds must always work offline.
+6. Repository Layout
+Recommended initial workspace:
+
+tpt-vectis/
+  Cargo.toml
+  README.md
+  DESIGN.md
+  LICENSE
+  deny.toml
+  todo.md
+
+  crates/
+    tpt-vectis/
+      Public facade crate.
+
+    tpt-vectis-core/
+      Shared types, IDs, errors, manifests, config.
+
+    tpt-vectis-dag/
+      Deterministic build graph and scheduler.
+
+    tpt-vectis-cas/
+      Content-addressed storage and cache.
+
+    tpt-vectis-pack/
+      Nova Pack writer/reader and zero-copy bundle layout.
+
+    tpt-vectis-driver/
+      Driver compilation, manifests, capability validation.
+
+    tpt-vectis-compat/
+      Compatibility graph, adapter selection, repair planning.
+
+    tpt-vectis-license/
+      Dependency/license policy enforcement.
+
+    tpt-vectis-nova/
+      Nova-specific schema and bundle integration.
+
+    tpt-vectis-cli/
+      Command-line entrypoint.
+
+    tpt-vectis-watch/
+      File watching and local development server.
+
+  optional later:
+    tpt-vectis-tessera/
+      Distributed compute bridge.
+
+    tpt-vectis-eve/
+      AI-assisted shaping and repair.
+
+    tpt-vectis-shader/
+      Shader compilation and backend translation.
+
+    tpt-vectis-studio/
+      Native editor/UI, if needed later.
+
+Important: keep the first version small.
+MVP should prioritize:
+tpt-vectis-core
+tpt-vectis-dag
+tpt-vectis-cas
+tpt-vectis-pack
+tpt-vectis-driver
+tpt-vectis-compat
+tpt-vectis-license
+tpt-vectis-cli
+
+7. Core Data Model
+7.1. Content Address
+Every input and output is identified by hash.
+pub struct ContentId([u8; 32]);
+
+Recommended hash:
+BLAKE3
+Only use a BLAKE3 crate if its license passes policy.
+
+
+7.2. Build Node
+pub struct BuildNode {
+    pub id: BuildNodeId,
+    pub kind: BuildNodeKind,
+    pub inputs: Vec<ContentId>,
+    pub tool: ToolId,
+    pub config_hash: ContentId,
+    pub target: BuildTarget,
+    pub outputs: Vec<OutputSpec>,
+}
+
+A build node must be:
+deterministic
+cacheable
+replayable
+isolatable
+license-auditable
+7.3. Nova Pack
+pub struct NovaPack {
+    pub manifest: NovaManifest,
+    pub schemas: SchemaTable,
+    pub assets: AssetTable,
+    pub drivers: DriverTable,
+    pub compat: CompatibilityTable,
+    pub signatures: SignatureTable,
+}
+
+The pack format should support:
+memory mapping
+alignment guarantees
+endian explicitness
+schema versioning
+partial loading
+streaming
+content-addressed patching
+7.4. Driver Manifest
+Example TOML:
+[driver]
+id = "nova.physics.spring_joint"
+version = "0.3.0"
+component = "nova.physics.SpringJoint"
+schema_version = "2"
+execution = "sandbox"
+
+[capabilities]
+read = ["Transform", "RigidBody"]
+write = ["SpringJoint"]
+emit = ["PhysicsEvent"]
+forbid = ["filesystem", "network", "process"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"
+replaces = ["0.2.0", "0.2.1"]
+
+[verification]
+requires = ["finite_position", finite_velocity", "bounded_energy"]
+
+
+8. Compatibility System
+This is the heart of the "fix component compatibility immediately" idea.
+8.1. Compatibility Graph
+tpt-vectis-compat maintains a graph of what works with what.
+Nodes:
+component schema versions
+driver versions
+asset format versions
+Nova runtime versions
+domain extension versions
+shader backend versions
+platform capability profiles
+
+Edges:
+requires
+provides
+replaces
+migrates_to
+adapts_to
+conflicts_with
+verified_for
+shadow_tested_for
+
+Example:
+SpringJoint v1
+  migrates_to SpringJoint v2
+
+SpringJointDriver v0.2
+  compatible_with Nova 0.4
+
+SpringJointDriver v0.3
+  replaces v0.2
+  requires SpringJoint schema v2
+
+PhysicsBackend VulkanCompute
+  provides capability ComputeShaders
+
+8.2. Repair Levels
+Not every compatibility issue needs the same fix.
+Define four repair levels.
+Level 0 — Configuration Repair
+Fastest.
+Examples:
+enable fallback backend
+disable unsupported capability
+change precision mode
+select alternate shader path
+remap resource binding
+Runtime effect:
+immediate or next-frame
+
+No code generation required.
+Level 1 — Adapter Driver Repair
+Fast.
+Examples:
+old component calls new driver through adapter
+new component uses old data through migration shim
+missing capability is emulated
+domain-specific component behavior is wrapped
+Runtime effect:
+hot-swap at frame boundary
+
+Requires preverified or newly verified adapter.
+Level 2 — Driver Recompile / Regeneration
+Medium.
+Examples:
+AI generates a patched driver
+symbolic repair produces new logic
+shader/driver target needs recompilation
+schema migration needs new code
+Runtime effect:
+seconds, not full app rebuild
+
+Requires sandbox testing and verification.
+Level 3 — Engine/Core Patch
+Slowest.
+Examples:
+Nova ABI changed
+scheduler contract changed
+renderer backend bug
+memory layout bug in core runtime
+Runtime effect:
+requires engine rebuild or app update
+
+This cannot honestly be "fixed immediately" in the general case.
+The design should be explicit about that.
+9. Dynamic Compatibility Hotfix Flow
+The desired flow:
+1. Nova runtime detects incompatibility.
+2. Nova emits a structured compatibility fault.
+3. Vectis receives the fault through local dev IPC.
+4. Vectis checks the compatibility graph.
+5. Vectis selects a known adapter or generates a candidate fix.
+6. Vectis verifies schema, capabilities, and invariants.
+7. Vectis builds a small hotfix pack.
+8. Nova shadow-tests the driver or adapter.
+9. Nova swaps it at a safe frame boundary.
+10. Nova reports success or rolls back.
+
+Fault Example
+{
+  "kind": "driver_schema_mismatch",
+  "component": "nova.physics.SpringJoint",
+  "expected_schema": "2",
+  "found_schema": "1",
+  "driver": "nova.physics.spring_joint",
+  "driver_version": "0.3.0",
+  "nova_version": "0.4.1",
+  "entity_sample": [1042, 1043, 1044],
+  "trace_id": "trace_..."
+}
+
+Repair Plan Example
+{
+  "repair_level": 1,
+  "action": "load_adapter_driver",
+  "adapter": "nova.physics.spring_joint.v1_to_v2",
+  "requires_migration": true,
+  "verification": "passed",
+  "rollback_to": "nova.physics.spring_joint@0.2.0"
+}
+
+10. Safety Rules
+Dynamic repair must never become arbitrary unsafe self-modification.
+Mandatory rules
+No unverified driver enters the live world.
+No driver receives capabilities it did not declare.
+No schema migration runs without a reversible plan.
+No hot-swap occurs mid-system execution.
+All swaps happen at scheduler safepoints.
+Every hotfix has a rollback target.
+Every generated fix is content-addressed and logged.
+Production hotfixes must be signed.
+AI-generated fixes must run in shadow mode first.
+Native dynamic drivers are trusted-only unless isolated.
+This gives you fast repair without turning Nova into a security nightmare.
+11. Driver Execution Strategy
+Because of the strict dependency policy, avoid assuming wasmtime.
+wasmtime is not MIT-compatible in the simple sense and should not be a core dependency under this policy.
+Recommended approach:
+Phase 1 — Nova Driver IR
+Create a small sandboxed driver intermediate representation:
+NDR-IR = Nova Driver IR
+
+Purpose:
+deterministic execution
+capability checking
+bounded loops
+no filesystem access
+no network access
+no raw pointers
+explicit component reads/writes
+fuel/time budget
+portable across platforms
+This gives full control over licensing and safety.
+Phase 2 — Optional WASM
+Support WASM only through a runtime that passes the license policy.
+Possible policy:
+Use a MIT/BSD/ISC-compatible WASM interpreter only after audit.
+No Apache-only WASM runtime in the default build.
+
+Phase 3 — Trusted Native Drivers
+Allow native drivers for first-party or explicitly trusted code.
+Native drivers are fastest but weakest safety boundary.
+They should require:
+signature
+ABI version match
+capability declaration
+load-time validation
+rollback metadata
+
+12. Domain Extension Model
+tpt-vectis should support Nova domain repos without becoming bloated.
+Domain repos provide a Vectis Domain Manifest.
+Example:
+[domain]
+name = "games"
+crate = "tpt-nova-games"
+version = "0.1.0"
+
+[schemas]
+components = "schemas/components.nova.json"
+events = "schemas/events.nova.json"
+
+[drivers]
+目录 = "drivers"
+
+[assets]
+importers = ["texture", "audio", "animation"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"
+
+Another domain:
+[domain]
+name = "sim"
+crate = "tpt-nova-sim"
+version = "0.1.0"
+
+[schemas]
+components = "schemas/components.nova.json"
+sensors = "schemas/sensors.nova.json"
+
+[drivers]
+目录 = "drivers"
+
+[assets]
+importers = ["timeseries", "lidar", "radar", "robot_description"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"
+
+Vectis reads these manifests and builds accordingly.
+This keeps the core domain-agnostic.
+13. License Policy
+Project license:
+MIT
+Dependency rule:
+No Apache-only dependencies.
+
+Accepted dependency licenses should include:
+MIT
+BSD-2-Clause
+BSD-3-Clause
+ISC
+Zlib
+BSL-1.0 / Boost Software License
+Unicode-DFS-style permissive licenses
+
+Dual licenses are allowed when they can be satisfied under an acceptable option.
+Allowed example:
+MIT OR Apache-2.0
+
+Because the project can choose MIT.
+Rejected example:
+Apache-2.0
+Apache-2.0 WITH LLVM-exception
+
+Unless you later create an explicit exception policy. For this spec: no exceptions in core.
+Also reject by default:
+GPL
+AGPL
+LGPL
+MPL
+SSPL
+BUSL / Business Source License
+proprietary
+unknown
+
+CI must check:
+direct dependencies
+transitive dependencies
+build dependencies
+dev dependencies used in CI
+optional dependencies
+generated vendored code
+bundled binaries
+shader/compiler toolchains if redistributed
+14. CLI Design
+Binary:
+Vectis
+
+Crate:
+tpt-vectis-cli
+
+Commands:
+vectis init
+vectis build
+vectis watch
+vectis pack
+vectis verify
+vectis doctor
+vectis graph
+vectis driver build
+vectis driver verify
+vectis compat scan
+vectis compat repair
+vectis license check
+
+Examples:
+vectis build --target linux-x86_64
+vectis build --domain games
+vectis build --domain sim
+vectis driver build ./drivers/spring_joint
+vectis compat scan --nova ./target/debug/my_world
+vectis compat repair --fault ./fault.json --shadow
+vectis pack --out ./dist/world.nvpk
+
+15. Local Dev Server
+tpt-vectis-watch provides a local development daemon.
+Responsibilities:
+watch source assets
+rebuild changed DAG nodes
+maintain local cache
+receive Nova runtime fault reports
+propose compatibility repairs
+push hotfix packs to Nova
+expose local inspection API
+Default transport:
+Unix domain socket on Linux
+named pipe or localhost TCP on other platforms
+
+No cloud requirement.
+No account requirement.
+No telemetry by default.
+16. Integration with tpt-tessera
+Distributed compute is optional and comes after local correctness.
+Design rule:
+Local deterministic build first.
+Distributed acceleration second.
+
+tpt-vectis-tessera should only distribute nodes that are:
+deterministic
+sandboxable
+content-addressed
+safe to retry
+license-clean
+not dependent on private local state unless encrypted
+Good distributed tasks:
+texture compression
+mesh LOD generation
+shader compilation
+light baking
+AI upscaling
+large data preprocessing
+
+Bad distributed tasks:
+signing
+private key operations
+local project config mutation
+untrusted license-sensitive tooling
+non-deterministic AI steps without recorded seeds/models
+
+17. Integration with AI
+tpt-vectis-eve is optional.
+AI should assist, not become required for basic builds.
+AI tasks:
+asset cleanup suggestions
+collision hull repair
+material generation
+shader error explanation
+driver patch proposals
+compatibility adapter generation
+schema migration drafting
+test generation
+Hard rule:
+AI proposes.
+Vectis verifies.
+Nova only loads approved artifacts.
+
+18. MVP Scope
+The first usable version should do five things well.
+MVP 1 — Project Manifest
+Define:
+vectis.toml
+nova target versions
+domain manifests
+asset directories
+driver directories
+pack output config
+
+MVP 2 — Content-Addressed DAG
+Implement:
+hash inputs
+schedule nodes
+cache outputs
+rebuild only changed nodes
+
+MVP 3 — Nova Pack Writer
+Output:
+manifest
+schemas
+assets
+drivers
+compatibility metadata
+
+MVP 4 — Driver Manifest + Validation
+Validate:
+driver ID
+version
+component schema
+capabilities
+Nova compatibility range
+rollback target
+
+MVP 5 — Compatibility Scanner
+Scan for:
+schema mismatches
+driver ABI mismatches
+missing capabilities
+unsupported asset formats
+domain extension conflicts
+license violations
+
+Do not start with full AI repair or distributed compute.
+Start with deterministic local builds and compatibility inspection.
+19. Success Criteria
+tpt-vectis is successful when:
+A Nova project can build reproducibly on Linux from a clean cache.
+Changing one asset rebuilds only the dependent graph nodes.
+A Nova Pack loads in tpt-nova without runtime parsing-heavy import logic.
+A driver schema mismatch is detected before runtime.
+A known compatibility adapter can be packaged as a hotfix.
+Nova can shadow-test and hot-swap that adapter through tpt-nova-drivers.
+The entire default dependency graph passes the no-Apache-only policy.
+Games, simulation, and visualization domains can all use the same core pipeline.
+20. Non-Goals for v0.1
+Not initially:
+full visual editor
+full Unreal/Unity importer replacement
+arbitrary native hot patching
+mandatory cloud builds
+mandatory AI generation
+kernel-level driver replacement
+Windows game compatibility/Proton replacement
+Apache-only runtime dependencies
+domain-specific bloat in core
+21. Design Verdict
+tpt-vectis should be the universal factory and compatibility toolchain for Nova.
+The clean split is:
+
+Nova:
+  runs real-time worlds
+
+Nova Drivers:
+  hot-swaps behavior safely inside those worlds
+
+Vectis:
+  builds assets, drivers, schemas, packs, and compatibility repairs
+
+Nova Domain Repos:
+  define application-specific meaning
+
+The biggest innovation is not just asset building.
+It is this loop:
+
+runtime fault
+  → compatibility graph
+  → verified adapter/driver
+  → hotfix pack
+  → shadow test
+  → frame-safe hot swap
+
+That gives Nova something traditional engines do not have:
+a development toolchain that can repair component compatibility without rebuilding the entire application.
+
+
