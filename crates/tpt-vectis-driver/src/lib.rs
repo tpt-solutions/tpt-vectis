@@ -7,16 +7,21 @@
 //! * [`build_driver`]: validates the driver, bundles its sources deterministically, runs the
 //!   static checks, and returns the artifact, a [`VerificationReport`], and [`RollbackMetadata`].
 //!
-//! Compilation to native code or NDR-IR is not implemented yet. The artifact is a
-//! deterministic source bundle. See the summary in todo.md.
+//! * [`trust`]: the gate for native drivers (ABI, rollback target, and a signature from a trusted key).
+//! * `ndr/program.json`, if present, is an NDR-IR program. It is validated, and every capability
+//!   it uses must be declared in the manifest.
+//!
+//! Compilation to native code is not implemented. The artifact is a deterministic source bundle.
 
 mod build;
 mod capability;
 mod manifest;
 mod report;
+pub mod trust;
 
 pub use build::{
     build_driver, verify_driver, BuildContext, DriverBuild, DriverError, DRIVER_MANIFEST,
+    NDR_PROGRAM,
 };
 pub use capability::{Access, CapabilityError, EFFECTS};
 pub use manifest::{

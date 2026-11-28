@@ -45,6 +45,9 @@ pub struct DriverSection {
     /// SPDX license expression for the driver's own code. Checked by the compatibility scanner.
     #[serde(default)]
     pub license: Option<String>,
+    /// Driver ABI version. Native drivers must declare the ABI they were built against.
+    #[serde(default)]
+    pub abi: Option<u32>,
 }
 
 /// Execution model. Native drivers are trusted-only (DESIGN.md section 10).

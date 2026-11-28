@@ -11,7 +11,10 @@ authors.workspace = true
 [dependencies]
 tpt-vectis-core.workspace = true
 tpt-vectis-cas.workspace = true
+tpt-vectis-ndr.workspace = true
+ed25519-dalek.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 semver.workspace = true
 thiserror.workspace = true

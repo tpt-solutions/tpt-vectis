@@ -113,13 +113,18 @@ fn rollback_for(manifest: &DriverManifest) -> RollbackMetadata {
     }
 }
 
-/// `(path relative to the driver directory, contents)`, sorted by path. Only `src/` is included,
-/// so paths look like `src/lib.rs`.
+/// Path of the NDR-IR program inside a driver directory.
+pub const NDR_PROGRAM: &str = "ndr/program.json";
+
+/// `(path relative to the driver directory, contents)`, sorted by path. `src/` and `ndr/` are
+/// included, so paths look like `src/lib.rs` or `ndr/program.json`.
 fn collect_sources(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, DriverError> {
-    let src = dir.join("src");
     let mut files = Vec::new();
-    if src.is_dir() {
-        walk(dir, &src, &mut files)?;
+    for sub in ["src", "ndr"] {
+        let path = dir.join(sub);
+        if path.is_dir() {
+            walk(dir, &path, &mut files)?;
+        }
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(files)
@@ -179,6 +184,10 @@ fn run_checks(
         status: CheckStatus::Passed,
         detail: "driver.toml parsed and validated".into(),
     });
+
+    if let Some((_, bytes)) = sources.iter().find(|(path, _)| path == NDR_PROGRAM) {
+        checks.push(ndr_check(manifest, bytes));
+    }
 
     // Effect scan for each forbidden effect.
     for effect in &manifest.capabilities.forbid {
@@ -260,6 +269,56 @@ fn run_checks(
     checks
 }
 
+/// Validate the NDR-IR program and check that everything it touches is declared in the manifest.
+fn ndr_check(manifest: &DriverManifest, bytes: &[u8]) -> Check {
+    let fail = |detail: String| Check {
+        name: "ndr_program".into(),
+        status: CheckStatus::Failed,
+        detail,
+    };
+    let program: tpt_vectis_ndr::Program = match serde_json::from_slice(bytes) {
+        Ok(p) => p,
+        Err(e) => return fail(format!("{NDR_PROGRAM} is not a valid program: {e}")),
+    };
+    let cost = match tpt_vectis_ndr::validate(&program) {
+        Ok(cost) => cost,
+        Err(e) => return fail(e.to_string()),
+    };
+
+    let mut undeclared = Vec::new();
+    let caps = &manifest.capabilities;
+    for field in &program.reads {
+        if !caps.read.iter().any(|c| c.as_str() == field.component) {
+            undeclared.push(format!("read {}.{}", field.component, field.field));
+        }
+    }
+    for field in &program.writes {
+        if !caps.write.iter().any(|c| c.as_str() == field.component) {
+            undeclared.push(format!("write {}.{}", field.component, field.field));
+        }
+    }
+    for event in &program.emits {
+        if !caps.emit.iter().any(|c| c.as_str() == event) {
+            undeclared.push(format!("emit {event}"));
+        }
+    }
+    if undeclared.is_empty() {
+        Check {
+            name: "ndr_program".into(),
+            status: CheckStatus::Passed,
+            detail: format!(
+                "program valid; static cost {} of {} steps",
+                cost.0, program.fuel
+            ),
+        }
+    } else {
+        fail(format!(
+            "program uses undeclared capabilities: {}",
+            undeclared.join(", ")
+        ))
+    }
+}
+
 /// First `(path, line, token)` where any token appears in any source file.
 fn find_token(sources: &[(String, Vec<u8>)], tokens: &[&str]) -> Option<(String, usize, String)> {
     for (path, bytes) in sources {
@@ -267,6 +326,11 @@ fn find_token(sources: &[(String, Vec<u8>)], tokens: &[&str]) -> Option<(String,
             continue;
         };
         for (i, line) in text.lines().enumerate() {
+            // Comment lines are skipped so that documentation about a forbidden effect does not
+            // fail the build. Code on the same line as a comment is still scanned.
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
             for token in tokens {
                 if line.contains(token) {
                     return Some((path.clone(), i + 1, (*token).to_owned()));
