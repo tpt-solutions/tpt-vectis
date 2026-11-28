@@ -756,6 +756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-vectis-shape"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-vectis-dag",
+]
+
+[[package]]
 name = "tpt-vectis-tessera"
 version = "0.1.0"
 dependencies = [
