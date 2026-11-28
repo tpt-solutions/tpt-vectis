@@ -37,6 +37,18 @@ jobs:
         with:
           command: check
 
+  reproducible-linux:
+    name: reproducible build on Linux (clean cache, two builds, identical packs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the vectis CLI
+        run: cargo build -p tpt-vectis-cli --locked
+      - name: Two clean-cache builds must give byte-identical packs
+        run: bash scripts/repro-check.sh
+
   vectis-license-check:
     name: vectis license check (dependency policy, exit codes)
     runs-on: ubuntu-latest
