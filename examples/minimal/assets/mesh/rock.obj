@@ -1,0 +1,11 @@
+# Example mesh. The build cleans it: the duplicate origin vertex merges, and the
+# repeated-corner face is dropped.
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 0
+v 0.5 0.5 1
+f 1 2 3 4
+f 1 2 6
+f 1 1 2

@@ -1,0 +1,9 @@
+buffer data: f32[];
+buffer out: f32[];
+workgroup 1;
+
+fn main(id: u32) {
+    if id < len(data) {
+        out[id] = data[id] * 2.0;
+    }
+}
