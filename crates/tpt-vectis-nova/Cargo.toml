@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-nova"
+description = "Nova schema and bundle integration for tpt-vectis: component schemas and world models for compatibility scans"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tpt-vectis-core.workspace = true
+tpt-vectis-compat.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tpt-vectis-driver.workspace = true
+tpt-vectis-license.workspace = true
+
+[lints]
+workspace = true

@@ -773,6 +773,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-vectis-nova"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-vectis-compat",
+ "tpt-vectis-core",
+ "tpt-vectis-driver",
+ "tpt-vectis-license",
+]
+
+[[package]]
 name = "tpt-vectis-pack"
 version = "0.1.0"
 dependencies = [
