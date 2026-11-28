@@ -1,0 +1,20 @@
+[driver]
+id = "nova.physics.spring_joint"
+version = "0.3.0"
+component = "nova.physics.SpringJoint"
+schema_version = "2"
+execution = "sandbox"
+license = "MIT OR Apache-2.0"
+
+[capabilities]
+read = ["Transform", "RigidBody"]
+write = ["SpringJoint", "Transform"]
+emit = ["PhysicsEvent"]
+forbid = ["filesystem", "network", "process"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"
+replaces = ["0.2.0", "0.2.1"]
+
+[verification]
+requires = ["finite_position", "finite_velocity", "bounded_energy"]

@@ -1,0 +1,15 @@
+# Minimal project used by the reproducibility check in CI (.github/workflows/ci.yml).
+[project]
+name = "minimal"
+
+[nova]
+version = ">=0.4.0,<0.6.0"
+
+[assets]
+dirs = ["assets"]
+
+[drivers]
+dirs = ["drivers"]
+
+[pack]
+output = "dist/minimal.nvpk"

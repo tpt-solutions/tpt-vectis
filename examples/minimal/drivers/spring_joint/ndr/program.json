@@ -1,0 +1,21 @@
+{
+  "name": "nova.physics.spring_joint",
+  "reads": [
+    {"component": "Transform", "field": "position"},
+    {"component": "RigidBody", "field": "velocity"}
+  ],
+  "writes": [{"component": "Transform", "field": "position"}],
+  "emits": ["PhysicsEvent"],
+  "fuel": 100,
+  "ops": [
+    {"op": "read", "dst": 0, "component": "Transform", "field": "position"},
+    {"op": "read", "dst": 1, "component": "RigidBody", "field": "velocity"},
+    {"op": "const", "dst": 2, "value": 0.5},
+    {"op": "loop", "count": 4, "body": [
+      {"op": "mul", "dst": 3, "a": 1, "b": 2},
+      {"op": "add", "dst": 0, "a": 0, "b": 3}
+    ]},
+    {"op": "write", "component": "Transform", "field": "position", "src": 0},
+    {"op": "emit", "event": "PhysicsEvent", "src": 0}
+  ]
+}
