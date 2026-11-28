@@ -749,6 +749,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-vectis-tessera"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-vectis-cas",
+ "tpt-vectis-dag",
+]
+
+[[package]]
 name = "tpt-vectis-watch"
 version = "0.1.0"
 dependencies = [
