@@ -21,6 +21,7 @@ tpt-vectis-compat = { path = "crates/tpt-vectis-compat", version = "0.1.0" }
 tpt-vectis-license = { path = "crates/tpt-vectis-license", version = "0.1.0" }
 tpt-vectis-watch = { path = "crates/tpt-vectis-watch", version = "0.1.0" }
 tpt-vectis-ndr = { path = "crates/tpt-vectis-ndr", version = "0.1.0" }
+tpt-vectis-eve = { path = "crates/tpt-vectis-eve", version = "0.1.0" }
 
 # Third-party. Every entry must be MIT, BSD, ISC, Zlib, BSL-1.0, Unicode, or dual-licensed with one of those (see deny.toml).
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-eve"
+description = "AI-assisted shaping and repair for tpt-vectis: recorded proposals only, never applied without verification"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tpt-vectis-cas.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -710,6 +710,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-vectis-eve"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-vectis-cas",
+]
+
+[[package]]
 name = "tpt-vectis-license"
 version = "0.1.0"
 dependencies = [
