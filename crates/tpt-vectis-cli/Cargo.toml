@@ -21,6 +21,7 @@ tpt-vectis-driver.workspace = true
 tpt-vectis-compat.workspace = true
 tpt-vectis-license.workspace = true
 tpt-vectis-watch.workspace = true
+tpt-vectis-ndr.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -659,6 +659,7 @@ dependencies = [
  "tpt-vectis-dag",
  "tpt-vectis-driver",
  "tpt-vectis-license",
+ "tpt-vectis-ndr",
  "tpt-vectis-pack",
  "tpt-vectis-watch",
 ]

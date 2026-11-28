@@ -8,7 +8,6 @@ mod project;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command as Process, ExitCode};
-use std::thread;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
@@ -116,6 +115,11 @@ enum Command {
     Hotfix {
         #[command(subcommand)]
         command: HotfixCommand,
+    },
+    /// NDR-IR driver language commands.
+    Ndr {
+        #[command(subcommand)]
+        command: NdrCommand,
     },
     /// Local IPC daemon: receive runtime faults, return repair plans. Loopback only.
     Serve {
@@ -328,6 +332,9 @@ fn run(cli: Cli) -> Result<i32, String> {
                 json,
             } => license_check(&root, policy.as_deref(), metadata.as_deref(), json),
         },
+        Command::Ndr { command } => match command {
+            NdrCommand::Compile { file, out } => ndr_compile(&file, out.as_deref()),
+        },
         Command::Serve {
             addr,
             adapters,
@@ -450,6 +457,46 @@ fn hotfix_pack(args: HotfixPackArgs) -> Result<i32, String> {
     Ok(0)
 }
 
+#[derive(Subcommand)]
+enum NdrCommand {
+    /// Compile an NDR-IR text file, validate it, and optionally write the JSON program.
+    Compile {
+        file: PathBuf,
+        /// Write the compiled program as JSON here (for example ndr/program.json).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+fn ndr_compile(file: &Path, out: Option<&Path>) -> Result<i32, String> {
+    let source = fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    match tpt_vectis_ndr::text::compile(&source) {
+        Ok((program, cost)) => {
+            let json = serde_json::to_string_pretty(&program).map_err(|e| e.to_string())?;
+            if let Some(out) = out {
+                if let Some(parent) = out.parent() {
+                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                fs::write(out, json + "\n").map_err(|e| e.to_string())?;
+            }
+            println!(
+                "ok: {} ({} reads, {} writes, {} emits; static cost {} of fuel {})",
+                program.name,
+                program.reads.len(),
+                program.writes.len(),
+                program.emits.len(),
+                cost.0,
+                program.fuel
+            );
+            Ok(0)
+        }
+        Err(e) => {
+            println!("{}:{}: {}", file.display(), e.line, e.message);
+            Ok(1)
+        }
+    }
+}
+
 fn mode_label(mode: HotfixMode) -> &'static str {
     match mode {
         HotfixMode::Live => "live",
@@ -526,12 +573,12 @@ fn watch(
             return Ok(0);
         }
         let baseline = project::snapshot(&project);
-        loop {
-            thread::sleep(Duration::from_millis(interval_ms.max(10)));
-            if project::snapshot(&project) != baseline {
-                break;
-            }
-        }
+        tpt_vectis_watch::wait_for_change(
+            || project::snapshot(&project),
+            &baseline,
+            Duration::from_millis(interval_ms.max(10)),
+            None,
+        );
         println!("[watch] change detected; rebuilding");
     }
 }
