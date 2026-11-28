@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-watch"
+description = "Local development IPC for tpt-vectis: receive runtime faults and return repair plans"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tpt-vectis-compat.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
