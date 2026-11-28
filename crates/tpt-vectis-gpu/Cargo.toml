@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-gpu"
+description = "Runs VSL compute shaders on a real GPU through Vulkan (ash, MIT OR Apache-2.0)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+ash = "0.38"
+tpt-vectis-shader.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
