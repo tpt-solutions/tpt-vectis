@@ -20,7 +20,8 @@ tessera, eve, shader, studio, and NDR-IR. See [todo.md](todo.md). Design: [DESIG
 | `tpt-vectis-driver` | Driver manifests, capability checks, driver build, verification reports |
 | `tpt-vectis-compat` | Compatibility graph, scanner, fault and repair-plan types, repair planner, hotfix packs |
 | `tpt-vectis-license` | SPDX expression evaluation, license policy, `cargo metadata` checks |
-| `tpt-vectis-watch` | Localhost IPC: receives runtime faults and returns repair plans (loopback only) |
+| `tpt-vectis-watch` | Localhost IPC: receives runtime faults and returns repair plans (loopback only); file-watch poller |
+| `tpt-vectis-ndr` | NDR-IR: bounded, capability-checked driver language with a validator and interpreter |
 | `tpt-vectis-cli` | The `vectis` binary |
 
 ## Naming rule

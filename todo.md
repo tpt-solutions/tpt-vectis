@@ -3,7 +3,7 @@
 Licensed `MIT OR Apache-2.0` (TPT Solutions). Dependencies must be satisfiable under MIT/BSD/ISC/Zlib/BSL-1.0 (no Apache-only).
 Every crate is named `tpt-vectis` or `tpt-vectis-*`.
 
-Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` with 122 tests, `cargo clippy -D warnings`, `cargo fmt --check`, and `cargo deny check` all pass locally). Hotfix packs (section 9) and the localhost IPC daemon in `tpt-vectis-watch` (section 8) are implemented. The rest of section 8 (NDR-IR, WASM, shader, tessera, eve, studio, Nova integration, asset shaping) is not started. Items still unchecked are partial or need work outside this repo. Notes in parentheses say what is missing.
+Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` with 171 tests, `cargo clippy -D warnings`, `cargo fmt --check`, and `cargo deny check` all pass locally). Also implemented from sections 8 and 9: hotfix packs, the localhost IPC daemon and file-watch poller (`tpt-vectis-watch`), the NDR-IR validator, interpreter, and text compiler (`tpt-vectis-ndr`), the trusted native driver gate, the tessera distribution rules (`tpt-vectis-tessera`), and eve proposal records (`tpt-vectis-eve`). Not started: shader, nova, studio, asset shaping, and WASM. The rest of section 8 (NDR-IR, WASM, shader, tessera, eve, studio, Nova integration, asset shaping) is not started. Items still unchecked are partial or need work outside this repo. Notes in parentheses say what is missing.
 
 ## 0. Project setup & licensing
 - [x] LICENSE-MIT (Copyright 2026 TPT Solutions)
@@ -99,25 +99,25 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 
 ## 8. Post-MVP crates
 ### tpt-vectis-watch
-- [ ] File watcher, rebuild changed nodes (the polling loop lives in `vectis watch` in the CLI; not yet hosted in this crate)
+- [x] File watcher, rebuild changed nodes (`wait_for_change` polls any snapshot; `vectis watch` uses it and rebuilds through the cache. The file snapshot itself still lives in the CLI)
 - [x] Local IPC (localhost TCP on every platform; Unix socket and named pipe are not implemented; loopback-only bind is enforced)
 - [ ] Receive runtime fault reports, propose repairs, push hotfix packs (faults are received and plans proposed; pushing packs to Nova is not implemented)
 - [x] Inspection API; no cloud, no accounts, no telemetry (`status` and `adapters` requests; no telemetry code exists)
 ### tpt-vectis-nova
 - [ ] Nova schema + bundle integration; coordinate ABI with tpt-nova
 ### Driver execution
-- [ ] NDR-IR spec (deterministic, bounded loops, fuel budget, capability-checked, no FS/net/pointers)
-- [ ] NDR-IR compiler/validator
+- [x] NDR-IR spec (deterministic, bounded loops, fuel budget, capability-checked, no FS/net/pointers) (`crates/tpt-vectis-ndr`; DESIGN.md section 11, phase 1)
+- [x] NDR-IR compiler/validator (text language compiled by `vectis ndr compile`, with line-numbered errors; validator and metered interpreter; `ndr/program.json` in a driver is validated and checked against its manifest)
 - [ ] Optional WASM, only via a runtime passing license policy (not wasmtime)
-- [ ] Trusted native drivers (signature, ABI match, capability declaration, load-time validation, rollback)
+- [x] Trusted native drivers (signature, ABI match, capability declaration, load-time validation, rollback) (`tpt-vectis-driver::trust::verify_native_trust` checks ABI, rollback target, and an ed25519 signature from a trusted key; no runtime loader consumes it yet)
 ### tpt-vectis-shader
 - [ ] Shader compilation + backend translation (license-audited toolchain)
 ### tpt-vectis-tessera
-- [ ] Distribute only deterministic, sandboxable, retry-safe, license-clean nodes
-- [ ] Local offline builds always work; never distribute signing/key ops
+- [x] Distribute only deterministic, sandboxable, retry-safe, license-clean nodes (`classify` allow-lists tools; results are verified against the job's key, so retries are idempotent. No transport yet)
+- [x] Local offline builds always work; never distribute signing/key ops (local is the default; signing and driver nodes are classified local)
 ### tpt-vectis-eve
-- [ ] AI-assisted shaping/repair (optional): proposals only
-- [ ] Record seeds/models for reproducibility
+- [x] AI-assisted shaping/repair (optional): proposals only (`tpt-vectis-eve` defines proposal records and admission rules; it calls no model)
+- [x] Record seeds/models for reproducibility (provenance requires model, seed, and prompt hash; the digest covers all of them)
 ### tpt-vectis-studio
 - [ ] Native editor/UI (later, if needed)
 ### Asset shaping (via importers/plugins)
@@ -135,10 +135,10 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [x] Generated fixes content-addressed and logged (artifact SHA-256 in each report; reports stored in the pack's compatibility table)
 - [x] Production hotfixes signed (`build_hotfix_pack` refuses a live pack without a signing key; a test covers it)
 - [x] AI-generated fixes shadow-tested first (no AI generator yet; the planner never swaps a regenerated fix)
-- [ ] Native dynamic drivers trusted-only unless isolated (reports set `trusted_only`; there is no loader gate)
+- [x] Native dynamic drivers trusted-only unless isolated (`verify_native_trust` is the gate and refuses unsigned, untrusted, or ABI-mismatched native drivers; hotfix packs also require a signature for native drivers. No loader calls the gate yet)
 
 ## 10. Success criteria
-- [ ] Reproducible Linux build from a clean cache (determinism is tested on Windows only; the WSL Ubuntu install would not mount and Docker is not running, so no Linux run has happened yet)
+- [ ] Reproducible Linux build from a clean cache (CI job `reproducible-linux` runs `scripts/repro-check.sh` on ubuntu-latest; the script passes on Windows, but the job has not run on GitHub yet)
 - [x] Changing one asset rebuilds only dependent nodes (verified end to end: one changed asset gives 1 executed and 1 cached)
 - [ ] A pack loads in tpt-nova without heavy runtime import logic (tpt-nova is not in this repo)
 - [x] Driver schema mismatch detected before runtime
