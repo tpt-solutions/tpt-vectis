@@ -16,6 +16,10 @@ tpt-vectis-pack.workspace = true
 tpt-vectis-driver.workspace = true
 tpt-vectis-compat.workspace = true
 tpt-vectis-license.workspace = true
+tpt-vectis-ndr.workspace = true
+tpt-vectis-watch.workspace = true
+tpt-vectis-tessera.workspace = true
+tpt-vectis-eve.workspace = true
 
 [lints]
 workspace = true

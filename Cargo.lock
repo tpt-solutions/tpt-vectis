@@ -628,8 +628,12 @@ dependencies = [
  "tpt-vectis-core",
  "tpt-vectis-dag",
  "tpt-vectis-driver",
+ "tpt-vectis-eve",
  "tpt-vectis-license",
+ "tpt-vectis-ndr",
  "tpt-vectis-pack",
+ "tpt-vectis-tessera",
+ "tpt-vectis-watch",
 ]
 
 [[package]]
