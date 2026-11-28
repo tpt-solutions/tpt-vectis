@@ -21,11 +21,12 @@ use ed25519_dalek::SigningKey;
 use tpt_vectis_cas::{sha256, BuildCache, ContentId};
 use tpt_vectis_core::{DomainManifest, ProjectConfig};
 use tpt_vectis_dag::{
-    BuildGraph, BuildNode, BuildNodeId, BuildNodeKind, BuildTarget, Builder, ImporterRegistry,
-    NodeExecutor, OutputSpec, RawImporter, ToolId,
+    BuildGraph, BuildNode, BuildNodeId, BuildNodeKind, BuildTarget, Builder, ImportError, Importer,
+    ImporterRegistry, NodeExecutor, OutputSpec, RawImporter, ToolId,
 };
 use tpt_vectis_driver::{build_driver, BuildContext, DriverBuild, DRIVER_MANIFEST};
 use tpt_vectis_pack::{generate_signing_key_from_seed, PackReader, PackWriter, SectionKind, Table};
+use tpt_vectis_shape::{AnimBaker, Bc1Compressor, MaterialNormalizer, ObjShaper, WavNormalizer};
 
 /// Project manifest file name.
 pub const CONFIG_FILE: &str = "vectis.toml";
@@ -34,9 +35,13 @@ pub const LICENSE_POLICY_FILE: &str = "vectis-license.toml";
 
 /// Extensions the built-in identity importer accepts.
 pub const RAW_EXTENSIONS: &[&str] = &[
-    "png", "jpg", "jpeg", "ktx2", "gltf", "glb", "obj", "wav", "ogg", "ttf", "otf", "txt", "json",
-    "toml", "bin", "svg",
+    "png", "jpg", "jpeg", "ktx2", "gltf", "glb", "ogg", "ttf", "otf", "txt", "json", "toml", "bin",
+    "svg",
 ];
+
+/// Version of the built-in importers. Bump it when their output changes, so cached outputs are
+/// rebuilt.
+pub const IMPORTER_VERSION: &str = "1";
 
 /// A loaded project.
 pub struct Project {
@@ -101,10 +106,44 @@ impl Project {
 /// The built-in importer registry.
 pub fn default_registry() -> Result<ImporterRegistry, String> {
     let mut registry = ImporterRegistry::new();
-    registry
-        .register(Box::new(RawImporter::new("raw", RAW_EXTENSIONS)))
-        .map_err(|e| e.to_string())?;
+    // Each extension has one importer, so registration order does not change any choice.
+    let importers: Vec<Box<dyn Importer>> = vec![
+        Box::new(ObjShaper::cleanup("obj-clean")),
+        Box::new(WavNormalizer::new("wav-normalize", 0.891)),
+        Box::new(MaterialNormalizer::new("mat-normalize")),
+        Box::new(AnimBaker::new("anim-bake")),
+        Box::new(Bc1Compressor::new("bc1-compress")),
+        Box::new(ShaderImporter),
+        Box::new(RawImporter::new("raw", RAW_EXTENSIONS)),
+    ];
+    for importer in importers {
+        registry.register(importer).map_err(|e| e.to_string())?;
+    }
     Ok(registry)
+}
+
+/// Compiles VSL shaders (`.vsl`) to SPIR-V. The compiler validates its output, so a shader that
+/// builds has passed the validator.
+struct ShaderImporter;
+
+impl Importer for ShaderImporter {
+    fn name(&self) -> &str {
+        "vsl-compile"
+    }
+
+    fn accepts(&self, extension: &str) -> bool {
+        extension == "vsl"
+    }
+
+    fn import(&self, path: &str, bytes: &[u8]) -> Result<Vec<u8>, ImportError> {
+        let fail = |reason: String| ImportError {
+            path: path.to_owned(),
+            reason,
+        };
+        let text = std::str::from_utf8(bytes).map_err(|_| fail("shader must be UTF-8".into()))?;
+        let words = tpt_vectis_shader::compile(text).map_err(|e| fail(e.to_string()))?;
+        Ok(tpt_vectis_shader::spirv_bytes(&words))
+    }
 }
 
 /// One built asset.
@@ -217,17 +256,19 @@ fn plan_assets(project: &Project, target: &str) -> Result<PlannedAssets, String>
     let mut paths = BTreeMap::new();
     let mut unsupported = Vec::new();
     for (rel, abs) in files {
-        if registry.find(&rel).is_none() {
+        let Some(importer) = registry.find(&rel) else {
             unsupported.push(rel);
             continue;
-        }
+        };
         let bytes = fs::read(&abs).map_err(|e| format!("{}: {e}", abs.display()))?;
         let input = sha256(&bytes);
         let id = BuildNodeId::new(format!("asset:{rel}"));
+        // The tool is the importer itself. Keying on its name means switching importers cannot
+        // reuse a cache entry produced by a different one.
         let mut node = BuildNode::new(
             id.clone(),
             BuildNodeKind::Import,
-            ToolId::new("raw-importer", "1"),
+            ToolId::new(importer.name(), IMPORTER_VERSION),
             BuildTarget(target.to_owned()),
         );
         node.inputs = vec![input];
@@ -286,6 +327,13 @@ pub fn build(
     let build_dir = project.root.join(".vectis").join("build");
     fs::create_dir_all(&build_dir).map_err(|e| e.to_string())?;
     fs::write(build_dir.join("assets.txt"), manifest_text).map_err(|e| e.to_string())?;
+    // The keys this build used. `vectis cache gc` keeps exactly these and removes the rest.
+    let live: String = report
+        .live_keys()
+        .iter()
+        .map(|k| format!("{}\n", k.to_hex()))
+        .collect();
+    fs::write(build_dir.join("live-keys.txt"), live).map_err(|e| e.to_string())?;
 
     let mut drivers = Vec::new();
     for dir in project.driver_dirs(extra_driver_dirs)? {

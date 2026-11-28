@@ -22,10 +22,14 @@ tpt-vectis-compat.workspace = true
 tpt-vectis-license.workspace = true
 tpt-vectis-watch.workspace = true
 tpt-vectis-ndr.workspace = true
+tpt-vectis-shape.workspace = true
+tpt-vectis-shader.workspace = true
+tpt-vectis-gpu.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ed25519-dalek.workspace = true
+getrandom.workspace = true
 
 [lints]
 workspace = true

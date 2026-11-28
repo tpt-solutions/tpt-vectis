@@ -116,10 +116,30 @@ enum Command {
         #[command(subcommand)]
         command: HotfixCommand,
     },
+    /// Signing key commands (ed25519).
+    Key {
+        #[command(subcommand)]
+        command: KeyCommand,
+    },
+    /// Shader commands (VSL, compiled to SPIR-V).
+    Shader {
+        #[command(subcommand)]
+        command: ShaderCommand,
+    },
+    /// GPU commands (Vulkan).
+    Gpu {
+        #[command(subcommand)]
+        command: GpuCommand,
+    },
     /// NDR-IR driver language commands.
     Ndr {
         #[command(subcommand)]
         command: NdrCommand,
+    },
+    /// Cache maintenance.
+    Cache {
+        #[command(subcommand)]
+        command: CacheCommand,
     },
     /// Local IPC daemon: receive runtime faults, return repair plans. Loopback only.
     Serve {
@@ -332,8 +352,21 @@ fn run(cli: Cli) -> Result<i32, String> {
                 json,
             } => license_check(&root, policy.as_deref(), metadata.as_deref(), json),
         },
+        Command::Key { command } => match command {
+            KeyCommand::Generate { out, force } => key_generate(&out, force),
+            KeyCommand::Public { seed } => key_public(&seed),
+        },
+        Command::Shader { command } => match command {
+            ShaderCommand::Compile { file, out } => shader_compile(&file, out.as_deref()),
+        },
+        Command::Gpu { command } => match command {
+            GpuCommand::Info => gpu_info(),
+        },
         Command::Ndr { command } => match command {
             NdrCommand::Compile { file, out } => ndr_compile(&file, out.as_deref()),
+        },
+        Command::Cache { command } => match command {
+            CacheCommand::Gc => cache_gc(&root),
         },
         Command::Serve {
             addr,
@@ -454,6 +487,146 @@ fn hotfix_pack(args: HotfixPackArgs) -> Result<i32, String> {
         plan.hot_swap_allowed,
         plan.rollback_to.as_deref().unwrap_or("none"),
     );
+    Ok(0)
+}
+
+#[derive(Subcommand)]
+enum ShaderCommand {
+    /// Compile a VSL shader to SPIR-V.
+    Compile {
+        file: PathBuf,
+        /// Write the SPIR-V binary here.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum GpuCommand {
+    /// Open the Vulkan device and print its name.
+    Info,
+}
+
+fn shader_compile(file: &Path, out: Option<&Path>) -> Result<i32, String> {
+    let source = fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    match tpt_vectis_shader::compile(&source) {
+        Ok(words) => {
+            if let Some(out) = out {
+                if let Some(parent) = out.parent() {
+                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                fs::write(out, tpt_vectis_shader::spirv_bytes(&words))
+                    .map_err(|e| e.to_string())?;
+            }
+            println!("ok: {} words of SPIR-V (bound {})", words.len(), words[3]);
+            Ok(0)
+        }
+        Err(e) => {
+            println!("{}:{}: {}", file.display(), e.line, e.message);
+            Ok(1)
+        }
+    }
+}
+
+#[derive(Subcommand)]
+enum CacheCommand {
+    /// Remove cache entries and objects that the last build did not use.
+    Gc,
+}
+
+/// Keep only what the last `vectis build` used. Refuses to run before any build, so an
+/// unbuilt project never loses its cache.
+fn cache_gc(root: &Path) -> Result<i32, String> {
+    let live_path = root.join(".vectis").join("build").join("live-keys.txt");
+    let text = fs::read_to_string(&live_path).map_err(|_| {
+        format!(
+            "no record of a previous build at {}; run `vectis build` first",
+            live_path.display()
+        )
+    })?;
+    let live: std::collections::BTreeSet<tpt_vectis_cas::ContentId> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| tpt_vectis_cas::ContentId::from_hex(l.trim()).map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    let cache = tpt_vectis_cas::BuildCache::open(root.join(".vectis").join("cache"))
+        .map_err(|e| e.to_string())?;
+    let report = cache.gc(&live).map_err(|e| e.to_string())?;
+    println!(
+        "kept {} objects; removed {} objects and {} index entries",
+        report.objects_kept, report.objects_removed, report.index_entries_removed
+    );
+    Ok(0)
+}
+
+#[derive(Subcommand)]
+enum KeyCommand {
+    /// Generate a new signing seed (64 hex characters) from the operating system's randomness.
+    Generate {
+        /// Where to write the seed. Keep this file secret.
+        #[arg(long)]
+        out: PathBuf,
+        /// Overwrite the file if it exists. Overwriting a key you use loses it.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Print the public key for a seed. This is the file to pass as `--trusted-key`.
+    Public {
+        /// Seed file from `vectis key generate`.
+        #[arg(long)]
+        seed: PathBuf,
+    },
+}
+
+fn key_generate(out: &Path, force: bool) -> Result<i32, String> {
+    if out.exists() && !force {
+        return Err(format!(
+            "{} already exists (use --force to overwrite it)",
+            out.display()
+        ));
+    }
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).map_err(|e| format!("no operating system randomness: {e}"))?;
+    let hex: String = seed.iter().map(|b| format!("{b:02x}")).collect();
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(out, format!("{hex}\n")).map_err(|e| format!("{}: {e}", out.display()))?;
+    // Only the owner may read the seed. On Unix that is mode 0600. On Windows, the file's ACL is
+    // reset to the current user alone, with inherited rules removed (icacls, built into Windows).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(out, fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    #[cfg(windows)]
+    {
+        let user = std::env::var("USERNAME").map_err(|_| "USERNAME is not set".to_owned())?;
+        let status = Process::new("icacls")
+            .arg(out)
+            .args(["/inheritance:r", "/grant:r"])
+            .arg(format!("{user}:F"))
+            .status()
+            .map_err(|e| format!("cannot run icacls: {e}"))?;
+        if !status.success() {
+            return Err(format!("icacls could not restrict {}", out.display()));
+        }
+    }
+    println!("wrote seed to {} (keep it secret)", out.display());
+    Ok(0)
+}
+
+fn key_public(seed_path: &Path) -> Result<i32, String> {
+    let seed = project::read_seed(seed_path)?;
+    let key = ed25519_dalek::SigningKey::from_bytes(&seed);
+    println!("{}", hex_bytes(key.verifying_key().as_bytes()));
+    Ok(0)
+}
+
+fn gpu_info() -> Result<i32, String> {
+    let gpu = tpt_vectis_gpu::Gpu::open().map_err(|e| e.to_string())?;
+    println!("{}", gpu.name());
     Ok(0)
 }
 
@@ -621,6 +794,11 @@ fn verify_pack(path: &Path, trusted_key: Option<&Path>) -> Result<i32, String> {
                 report.sections,
                 report.root
             );
+            if report.signer.is_some() && trusted.is_none() {
+                println!(
+                    "warning: the signature is consistent, but the signer is not pinned, so this does not show who signed it. Pass --trusted-key to check the signer."
+                );
+            }
             Ok(0)
         }
         Err(e) => {

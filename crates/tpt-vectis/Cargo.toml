@@ -20,6 +20,10 @@ tpt-vectis-ndr.workspace = true
 tpt-vectis-watch.workspace = true
 tpt-vectis-tessera.workspace = true
 tpt-vectis-eve.workspace = true
+tpt-vectis-shape.workspace = true
+tpt-vectis-wasm.workspace = true
+tpt-vectis-shader.workspace = true
+tpt-vectis-nova.workspace = true
 
 [lints]
 workspace = true
