@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-cli"
+description = "The vectis command-line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "vectis"
+path = "src/main.rs"
+
+[dependencies]
+tpt-vectis-core.workspace = true
+tpt-vectis-cas.workspace = true
+tpt-vectis-dag.workspace = true
+tpt-vectis-pack.workspace = true
+tpt-vectis-driver.workspace = true
+tpt-vectis-compat.workspace = true
+tpt-vectis-license.workspace = true
+tpt-vectis-watch.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ed25519-dalek.workspace = true
+
+[lints]
+workspace = true
