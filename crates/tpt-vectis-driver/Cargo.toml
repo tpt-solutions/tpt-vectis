@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-driver"
+description = "Driver manifests, capability validation, driver builds, and verification reports for tpt-vectis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tpt-vectis-core.workspace = true
+tpt-vectis-cas.workspace = true
+serde.workspace = true
+toml.workspace = true
+semver.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
