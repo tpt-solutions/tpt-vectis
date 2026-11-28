@@ -756,6 +756,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-vectis-shader"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "tpt-vectis-shape"
 version = "0.1.0"
 dependencies = [

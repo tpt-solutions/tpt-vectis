@@ -24,6 +24,7 @@ tpt-vectis-ndr = { path = "crates/tpt-vectis-ndr", version = "0.1.0" }
 tpt-vectis-tessera = { path = "crates/tpt-vectis-tessera", version = "0.1.0" }
 tpt-vectis-eve = { path = "crates/tpt-vectis-eve", version = "0.1.0" }
 tpt-vectis-shape = { path = "crates/tpt-vectis-shape", version = "0.1.0" }
+tpt-vectis-shader = { path = "crates/tpt-vectis-shader", version = "0.1.0" }
 
 # Third-party. Every entry must be MIT, BSD, ISC, Zlib, BSL-1.0, Unicode, or dual-licensed with one of those (see deny.toml).
 serde = { version = "1", features = ["derive"] }

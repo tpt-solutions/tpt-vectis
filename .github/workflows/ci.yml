@@ -49,6 +49,18 @@ jobs:
       - name: Two clean-cache builds must give byte-identical packs
         run: bash scripts/repro-check.sh
 
+  spirv-val:
+    name: spirv-val on the VSL sample shaders (Vulkan 1.1 target)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install spirv-val (Ubuntu package spirv-tools)
+        run: sudo apt-get update && sudo apt-get install -y spirv-tools
+      - name: Validate every sample shader with the reference validator
+        run: VECTIS_SPIRV_VAL="$(command -v spirv-val)" cargo test -p tpt-vectis-shader -- --ignored
+
   vectis-license-check:
     name: vectis license check (dependency policy, exit codes)
     runs-on: ubuntu-latest
