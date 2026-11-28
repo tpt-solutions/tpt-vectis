@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+authors = ["TPT Solutions"]
+
+[workspace.dependencies]
+# Internal crates
+tpt-vectis-core = { path = "crates/tpt-vectis-core", version = "0.1.0" }
+tpt-vectis-cas = { path = "crates/tpt-vectis-cas", version = "0.1.0" }
+tpt-vectis-dag = { path = "crates/tpt-vectis-dag", version = "0.1.0" }
+tpt-vectis-pack = { path = "crates/tpt-vectis-pack", version = "0.1.0" }
+tpt-vectis-driver = { path = "crates/tpt-vectis-driver", version = "0.1.0" }
+tpt-vectis-compat = { path = "crates/tpt-vectis-compat", version = "0.1.0" }
+tpt-vectis-license = { path = "crates/tpt-vectis-license", version = "0.1.0" }
+tpt-vectis-watch = { path = "crates/tpt-vectis-watch", version = "0.1.0" }
+
+# Third-party. Every entry must be MIT, BSD, ISC, Zlib, BSL-1.0, Unicode, or dual-licensed with one of those (see deny.toml).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+semver = { version = "1", features = ["serde"] }
+sha2 = "0.10"
+ed25519-dalek = "2"
+memmap2 = "0.9"
+clap = { version = "4", features = ["derive"] }
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
