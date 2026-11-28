@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-vectis-compat"
+description = "Compatibility graph, scanner, fault and repair-plan types, and repair planner for tpt-vectis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tpt-vectis-core.workspace = true
+tpt-vectis-driver.workspace = true
+tpt-vectis-license.workspace = true
+tpt-vectis-cas.workspace = true
+tpt-vectis-pack.workspace = true
+ed25519-dalek.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
