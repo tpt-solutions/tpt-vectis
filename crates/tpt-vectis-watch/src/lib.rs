@@ -15,6 +15,7 @@
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::json;
@@ -145,10 +146,61 @@ fn handle_connection(stream: TcpStream, state: &mut ServerState) -> io::Result<(
     Ok(())
 }
 
+/// Poll `snapshot` every `interval` until it differs from `baseline`.
+///
+/// Returns `true` on a change, or `false` after `max_polls` polls with no change (`None` means
+/// poll forever). The file-watch loop in `vectis watch` uses this. It takes a closure so that
+/// the timing logic can be tested without a filesystem.
+pub fn wait_for_change<T, F>(
+    mut snapshot: F,
+    baseline: &T,
+    interval: Duration,
+    max_polls: Option<u32>,
+) -> bool
+where
+    T: PartialEq,
+    F: FnMut() -> T,
+{
+    let mut polls = 0u32;
+    loop {
+        if max_polls.is_some_and(|max| polls >= max) {
+            return false;
+        }
+        std::thread::sleep(interval);
+        polls += 1;
+        if snapshot() != *baseline {
+            return true;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::Value;
+
+    #[test]
+    fn wait_for_change_detects_a_change_and_respects_the_poll_limit() {
+        let mut calls = 0;
+        let changed = wait_for_change(
+            || {
+                calls += 1;
+                if calls >= 3 {
+                    2
+                } else {
+                    1
+                }
+            },
+            &1,
+            Duration::from_millis(1),
+            Some(10),
+        );
+        assert!(changed);
+        assert_eq!(calls, 3);
+
+        let never = wait_for_change(|| 1, &1, Duration::from_millis(1), Some(4));
+        assert!(!never, "no change within the poll limit");
+    }
     use std::io::{BufRead, BufReader, Write};
     use std::net::Ipv4Addr;
 
