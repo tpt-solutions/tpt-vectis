@@ -1,0 +1,18 @@
+# Example domain manifest: tpt-nova-viz
+[domain]
+name = "viz"
+crate = "tpt-nova-viz"
+version = "0.1.0"
+
+[schemas]
+components = "schemas/components.nova.json"
+measurements = "schemas/measurements.nova.json"
+
+[drivers]
+dir = "drivers"
+
+[assets]
+importers = ["point_cloud", "cad_assembly"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"

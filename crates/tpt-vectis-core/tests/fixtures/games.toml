@@ -1,0 +1,18 @@
+# Example domain manifest: tpt-nova-games
+[domain]
+name = "games"
+crate = "tpt-nova-games"
+version = "0.1.0"
+
+[schemas]
+components = "schemas/components.nova.json"
+events = "schemas/events.nova.json"
+
+[drivers]
+dir = "drivers"
+
+[assets]
+importers = ["texture", "audio", "animation"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"

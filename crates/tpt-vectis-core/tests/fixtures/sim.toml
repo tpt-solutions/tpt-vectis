@@ -1,0 +1,18 @@
+# Example domain manifest: tpt-nova-sim
+[domain]
+name = "sim"
+crate = "tpt-nova-sim"
+version = "0.1.0"
+
+[schemas]
+components = "schemas/components.nova.json"
+sensors = "schemas/sensors.nova.json"
+
+[drivers]
+dir = "drivers"
+
+[assets]
+importers = ["timeseries", "lidar", "radar", "robot_description"]
+
+[compatibility]
+nova = ">=0.4.0,<0.6.0"
