@@ -58,6 +58,8 @@ pub enum Execution {
     Sandbox,
     /// Trusted native code. Must be signed and loaded only when trusted.
     Native,
+    /// WebAssembly in the sandbox: no imports, fuel metered, checked by `tpt-vectis-wasm`.
+    Wasm,
 }
 
 /// `[capabilities]`.

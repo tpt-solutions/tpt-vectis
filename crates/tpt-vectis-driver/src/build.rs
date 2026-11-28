@@ -115,12 +115,14 @@ fn rollback_for(manifest: &DriverManifest) -> RollbackMetadata {
 
 /// Path of the NDR-IR program inside a driver directory.
 pub const NDR_PROGRAM: &str = "ndr/program.json";
+/// Path of the WebAssembly module for `execution = "wasm"` drivers.
+pub const WASM_MODULE: &str = "wasm/driver.wasm";
 
 /// `(path relative to the driver directory, contents)`, sorted by path. `src/` and `ndr/` are
 /// included, so paths look like `src/lib.rs` or `ndr/program.json`.
 fn collect_sources(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, DriverError> {
     let mut files = Vec::new();
-    for sub in ["src", "ndr"] {
+    for sub in ["src", "ndr", "wasm"] {
         let path = dir.join(sub);
         if path.is_dir() {
             walk(dir, &path, &mut files)?;
@@ -187,6 +189,10 @@ fn run_checks(
 
     if let Some((_, bytes)) = sources.iter().find(|(path, _)| path == NDR_PROGRAM) {
         checks.push(ndr_check(manifest, bytes));
+    }
+
+    if manifest.driver.execution == Execution::Wasm {
+        checks.push(wasm_check(sources));
     }
 
     // Effect scan for each forbidden effect.
@@ -268,6 +274,37 @@ fn run_checks(
     }
     checks
 }
+
+/// Load the WebAssembly module through the sandbox and run one step under a fuel budget. The
+/// sandbox refuses imports and a wrong `step` signature, so a module that passes has no host access.
+fn wasm_check(sources: &[(String, Vec<u8>)]) -> Check {
+    let fail = |detail: String| Check {
+        name: "wasm_module".into(),
+        status: CheckStatus::Failed,
+        detail,
+    };
+    let Some((_, bytes)) = sources.iter().find(|(path, _)| path == WASM_MODULE) else {
+        return fail(format!("missing {WASM_MODULE}"));
+    };
+    let driver = match tpt_vectis_wasm::SandboxedDriver::load(bytes) {
+        Ok(d) => d,
+        Err(e) => return fail(e.to_string()),
+    };
+    match driver.run_step(1.0, WASM_CHECK_FUEL) {
+        Ok(r) => Check {
+            name: "wasm_module".into(),
+            status: CheckStatus::Passed,
+            detail: format!(
+                "no imports; one step used {} of {WASM_CHECK_FUEL} fuel",
+                r.fuel_used
+            ),
+        },
+        Err(e) => fail(format!("test step failed: {e}")),
+    }
+}
+
+/// Fuel budget for the build-time test step of a WebAssembly driver.
+const WASM_CHECK_FUEL: u64 = 100_000;
 
 /// Validate the NDR-IR program and check that everything it touches is declared in the manifest.
 fn ndr_check(manifest: &DriverManifest, bytes: &[u8]) -> Check {

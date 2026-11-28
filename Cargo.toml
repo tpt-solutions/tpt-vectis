@@ -25,6 +25,7 @@ tpt-vectis-tessera = { path = "crates/tpt-vectis-tessera", version = "0.1.0" }
 tpt-vectis-eve = { path = "crates/tpt-vectis-eve", version = "0.1.0" }
 tpt-vectis-shape = { path = "crates/tpt-vectis-shape", version = "0.1.0" }
 tpt-vectis-nova = { path = "crates/tpt-vectis-nova", version = "0.1.0" }
+tpt-vectis-wasm = { path = "crates/tpt-vectis-wasm", version = "0.1.0" }
 tpt-vectis-shader = { path = "crates/tpt-vectis-shader", version = "0.1.0" }
 tpt-vectis-gpu = { path = "crates/tpt-vectis-gpu", version = "0.1.0" }
 
@@ -39,6 +40,7 @@ ed25519-dalek = "2"
 memmap2 = "0.9"
 clap = { version = "4", features = ["derive"] }
 tempfile = "3"
+wasmi = { version = "0.42", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
