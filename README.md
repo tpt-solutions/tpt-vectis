@@ -21,7 +21,14 @@ tessera, eve, shader, studio, and NDR-IR. See [todo.md](todo.md). Design: [DESIG
 | `tpt-vectis-compat` | Compatibility graph, scanner, fault and repair-plan types, repair planner, hotfix packs |
 | `tpt-vectis-license` | SPDX expression evaluation, license policy, `cargo metadata` checks |
 | `tpt-vectis-watch` | Localhost IPC: receives runtime faults and returns repair plans (loopback only); file-watch poller |
-| `tpt-vectis-ndr` | NDR-IR: bounded, capability-checked driver language with a validator and interpreter |
+| `tpt-vectis-ndr` | NDR-IR: bounded, capability-checked driver language with a validator, interpreter, and text compiler |
+| `tpt-vectis-shape` | Asset shaping: OBJ cleanup and LODs, convex hulls, BC1 textures, animation baking, WAV normalization, grid partitioning |
+| `tpt-vectis-wasm` | Sandboxed WebAssembly drivers (wasmi): no imports, fuel metered |
+| `tpt-vectis-shader` | VSL: a small compute language compiled to SPIR-V, with a CPU reference interpreter. No dependencies |
+| `tpt-vectis-gpu` | Runs VSL shaders on a Vulkan device (ash). GPU tests are `#[ignore]`: `cargo test -p tpt-vectis-gpu -- --ignored` |
+| `tpt-vectis-nova` | Nova integration: component schemas and the compatibility world model |
+| `tpt-vectis-tessera` | Distributed-compute rules: remote eligibility and result verification (no transport) |
+| `tpt-vectis-eve` | AI-assisted repair records: provenance and shadow-test admission (no model calls) |
 | `tpt-vectis-cli` | The `vectis` binary |
 
 ## Naming rule

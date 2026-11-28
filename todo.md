@@ -3,7 +3,7 @@
 Licensed `MIT OR Apache-2.0` (TPT Solutions). Dependencies must be satisfiable under MIT/BSD/ISC/Zlib/BSL-1.0 (no Apache-only).
 Every crate is named `tpt-vectis` or `tpt-vectis-*`.
 
-Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` with 171 tests, `cargo clippy -D warnings`, `cargo fmt --check`, and `cargo deny check` all pass locally). Also implemented from sections 8 and 9: hotfix packs, the localhost IPC daemon and file-watch poller (`tpt-vectis-watch`), the NDR-IR validator, interpreter, and text compiler (`tpt-vectis-ndr`), the trusted native driver gate, the tessera distribution rules (`tpt-vectis-tessera`), and eve proposal records (`tpt-vectis-eve`). Not started: shader, nova, studio, asset shaping, and WASM. The rest of section 8 (NDR-IR, WASM, shader, tessera, eve, studio, Nova integration, asset shaping) is not started. Items still unchecked are partial or need work outside this repo. Notes in parentheses say what is missing.
+Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` with 245 tests, plus 7 GPU tests that need a device, run with `--ignored`, and `vectis build` runs every shaping importer (`.obj`, `.wav`, `.mat`, `.anim`, `.rgba`, `.vsl`) through the cache, `cargo clippy -D warnings`, `cargo fmt --check`, and `cargo deny check` all pass locally). Also implemented from sections 8 and 9: hotfix packs, the localhost IPC daemon and file-watch poller (`tpt-vectis-watch`), the NDR-IR validator, interpreter, and text compiler (`tpt-vectis-ndr`), the trusted native driver gate, the tessera distribution rules (`tpt-vectis-tessera`), and eve proposal records (`tpt-vectis-eve`). Also `tpt-vectis-shape` (mesh cleanup and LODs, WAV normalization, grid partitioning) and `tpt-vectis-nova` (component schemas and the scan world model). Also `tpt-vectis-wasm` (sandboxed WebAssembly drivers, wasmi), BC1 texture compression, animation baking, and convex hulls. Shader: VSL, our own compiler with no third-party dependencies (`tpt-vectis-shader`), replacing the naga plan. Deferred by the spec: studio. Blocked on tpt-nova: the ABI. The rest of section 8 (NDR-IR, WASM, shader, tessera, eve, studio, Nova integration, asset shaping) is not started. Items still unchecked are partial or need work outside this repo. Notes in parentheses say what is missing.
 
 ## 0. Project setup & licensing
 - [x] LICENSE-MIT (Copyright 2026 TPT Solutions)
@@ -37,7 +37,7 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [x] Incremental rebuild: change one input, rebuild only its dependents (also early cutoff when outputs are unchanged)
 - [x] Importer trait (no hardcoded formats) (the CLI registers only an identity importer; real importers come from domain crates)
 - [x] Determinism tests: clean-cache rebuild produces identical hashes
-- [x] Cache GC / pruning (library API `BuildCache::gc`; not yet exposed on the CLI)
+- [x] Cache GC / pruning (`vectis cache gc` keeps only what the last build used; each build records its keys in `.vectis/build/live-keys.txt`)
 
 ## 3. MVP 3: Nova Pack writer (`tpt-vectis-pack`)
 - [x] Specify `.nvpk` binary layout (version, header, tables) (DESIGN.md section 7.3)
@@ -104,14 +104,15 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [ ] Receive runtime fault reports, propose repairs, push hotfix packs (faults are received and plans proposed; pushing packs to Nova is not implemented)
 - [x] Inspection API; no cloud, no accounts, no telemetry (`status` and `adapters` requests; no telemetry code exists)
 ### tpt-vectis-nova
-- [ ] Nova schema + bundle integration; coordinate ABI with tpt-nova
+- [ ] Nova schema + bundle integration; coordinate ABI with tpt-nova (`tpt-vectis-nova` loads component schemas and builds the compatibility world model, using a provisional, versioned format. Coordination with tpt-nova's ABI is still open)
 ### Driver execution
 - [x] NDR-IR spec (deterministic, bounded loops, fuel budget, capability-checked, no FS/net/pointers) (`crates/tpt-vectis-ndr`; DESIGN.md section 11, phase 1)
 - [x] NDR-IR compiler/validator (text language compiled by `vectis ndr compile`, with line-numbered errors; validator and metered interpreter; `ndr/program.json` in a driver is validated and checked against its manifest)
-- [ ] Optional WASM, only via a runtime passing license policy (not wasmtime)
+- [x] Optional WASM, only via a runtime passing license policy (not wasmtime) (`tpt-vectis-wasm` runs wasmi, refuses any import, meters fuel, and checks the `step` signature. Wired into driver manifests as `execution = "wasm"`: the build loads `wasm/driver.wasm` through the sandbox and runs one step under a fuel budget. Imports fail the build.)
 - [x] Trusted native drivers (signature, ABI match, capability declaration, load-time validation, rollback) (`tpt-vectis-driver::trust::verify_native_trust` checks ABI, rollback target, and an ed25519 signature from a trusted key; no runtime loader consumes it yet)
 ### tpt-vectis-shader
-- [ ] Shader compilation + backend translation (license-audited toolchain)
+- [x] Shader compilation + backend translation (VSL, Vectis-owned, no dependencies: compiles to SPIR-V 1.0 GLCompute. Checked four ways: Khronos's reference validator `spirv-val` (v2026.4, Vulkan 1.1 target) accepts every sample program. Run it with `VECTIS_SPIRV_VAL=<path> cargo test -p tpt-vectis-shader -- --ignored`. Running it found a real problem: SPIR-V 1.0 needs an extension for storage buffers, which the drivers had been accepting anyway, so the output is now SPIR-V 1.3. Also a structural and type validator that every compiled module passes (`validate`; it covers ids, operand and result types, block structure, and merges), the CPU reference interpreter (`interp`), and real GPUs. `tpt-vectis-gpu` runs the modules through Vulkan (ash). The 7 GPU tests pass on an NVIDIA GeForce RTX 3050 and on an Intel UHD 770, where the drivers accept the SPIR-V and their results match the interpreter. Select a device with `VECTIS_GPU=<name substring>`. Run them with `cargo test -p tpt-vectis-gpu -- --ignored`. CI has no GPU, so those tests are ignored there.)
+- [ ] Backend translation beyond SPIR-V (for example, to other shading languages) is not implemented
 ### tpt-vectis-tessera
 - [x] Distribute only deterministic, sandboxable, retry-safe, license-clean nodes (`classify` allow-lists tools; results are verified against the job's key, so retries are idempotent. No transport yet)
 - [x] Local offline builds always work; never distribute signing/key ops (local is the default; signing and driver nodes are classified local)
@@ -121,9 +122,13 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 ### tpt-vectis-studio
 - [ ] Native editor/UI (later, if needed)
 ### Asset shaping (via importers/plugins)
-- [ ] Texture compression, mesh cleanup, LODs, collision hulls
-- [ ] Material normalization, audio preprocessing, animation baking
-- [ ] Scene partitioning, spatial index generation
+- [x] Texture compression (BC1 for a documented raw RGBA input, with bounding-box endpoints. No PNG decoding yet; the format is in `texture.rs`)
+- [x] Mesh cleanup and LODs (`tpt-vectis-shape`: OBJ cleanup runs in every build; vertex-clustering LODs are a library function, not yet a build option)
+- [x] Collision hulls (3D convex hull by deterministic incremental construction, plus axis-aligned bounds)
+- [x] Material normalization (documented `.mat` JSON format; clamps values, refuses non-finite numbers, and writes canonical JSON)
+- [x] Audio preprocessing (16-bit PCM WAV peak normalization, in every build)
+- [x] Animation baking (documented keyframe JSON in `.anim` files, sampled at a fixed rate with linear interpolation)
+- [x] Scene partitioning, spatial index generation (uniform grid partition; a library function)
 
 ## 9. Hotfix flow & safety rules
 - [ ] Fault -> graph -> adapter selection -> verify -> hotfix pack -> shadow test -> frame-safe swap -> report/rollback (planning and hotfix packs are implemented; the runtime shadow test, the swap, and the report/rollback loop are not)
@@ -149,10 +154,10 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 
 ## 11. Open questions / risks
 - [ ] BLAKE3 license (CC0 OR Apache-2.0, no MIT option): exception, own implementation, or stay on SHA-256 (current choice: SHA-256)
-- [ ] Choice of MIT-compatible WASM runtime
-- [ ] `.nvpk` format versioning policy (format version 1 is fixed; no migration rules yet)
+- [x] Choice of MIT-compatible WASM runtime (decided: wasmi, MIT/Apache-2.0; wasmtime is excluded)
+- [x] `.nvpk` format versioning policy (DESIGN.md section 7.4: readers reject unknown versions, reserved fields must be zero, and each new version needs a migration note and a test on the old bytes)
 - [ ] Nova ABI stability and coordination with tpt-nova
-- [ ] Signing key management and algorithm choice (ed25519 via ed25519-dalek; keys are read from hex seed files; no key storage or rotation)
+- [ ] Signing key management and algorithm choice (ed25519 via ed25519-dalek. Windows code signing (certificates, Authenticode, signed installers) is out of scope by decision. `vectis key generate` makes a seed from OS randomness, `vectis key public` prints the key to pin with `--trusted-key`, and seed files are 0600 on Unix and owner-only (icacls) on Windows. Still missing: key storage, rotation, and revocation. `verify` says so when a signer is not pinned)
 
 ## Non-goals (v0.1)
 Visual editor, Unreal/Unity importer replacement, arbitrary native hot patching, mandatory cloud builds, mandatory AI, kernel-level driver replacement, Proton-style compatibility, Apache-only runtime deps, domain-specific bloat in core.

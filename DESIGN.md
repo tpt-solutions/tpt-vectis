@@ -157,6 +157,15 @@ except Signatures. The signature (ed25519) covers the root hash. Signatures sect
 list of section kinds it replaces) plus the changed sections. Applying it verifies the
 base root first and the result root last.
 
+### 7.4 Format versioning policy
+
+- The version is the `format_version` field. Version 1 is the only one defined.
+- Readers reject any version they do not implement, and a reader never guesses at a newer layout.
+- A change that alters the meaning of an existing field, the header, or the TOC entry layout needs a new version.
+- Adding a new section kind is allowed within a version only if old readers can ignore it. The current readers reject unknown kinds, so a new kind means a new version as well.
+- Reserved fields must be zero. Readers reject non-zero reserved bytes, which keeps them available for future use.
+- Each new version comes with a migration note and a test that reads the old version's bytes.
+
 ## 8. Compatibility system
 
 `tpt-vectis-compat` keeps a graph:
