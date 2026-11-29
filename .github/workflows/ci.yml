@@ -61,6 +61,19 @@ jobs:
       - name: Validate every sample shader with the reference validator
         run: VECTIS_SPIRV_VAL="$(command -v spirv-val)" cargo test -p tpt-vectis-shader -- --ignored
 
+  # Runs the GPU tests on a self-hosted runner that has a Vulkan device (see todo.md, section 10).
+  # Only pushes to master and manual runs use it: a self-hosted runner executes the code it is
+  # given, so pull requests from forks must never reach it.
+  gpu-tests:
+    name: GPU tests (self-hosted runner with a Vulkan device)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    runs-on: [self-hosted, gpu]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run the GPU tests on the device
+        run: cargo test -p tpt-vectis-gpu -- --ignored --test-threads=1
+
   vectis-license-check:
     name: vectis license check (dependency policy, exit codes)
     runs-on: ubuntu-latest

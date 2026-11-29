@@ -3,8 +3,8 @@
 **/*.rs.bk
 Cargo.lock.bak
 
-# Vectis build cache and output
-/.vectis/
+# Vectis build cache and output (any depth, incl. examples/*/.vectis)
+.vectis/
 /dist/
 *.nvpk
 

@@ -13,7 +13,7 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [x] deny.toml (allow MIT/BSD-2/BSD-3/ISC/Zlib/BSL-1.0/Unicode; deny GPL/AGPL/LGPL/MPL/SSPL/BUSL/unknown) (verified with cargo-deny 0.21: advisories, bans, licenses, sources all ok)
 - [x] Cargo workspace (`resolver = "2"`, shared `[workspace.package]`, license + authors)
 - [x] Scaffold MVP crates: tpt-vectis, -core, -dag, -cas, -pack, -driver, -compat, -license, -cli
-- [x] CI: build, test, clippy, fmt, `cargo deny check` (`.github/workflows/ci.yml`; not yet run on GitHub)
+- [x] CI: build, test, clippy, fmt, `cargo deny check`, the license policy, the reproducibility job, and the `spirv-val` job (`.github/workflows/ci.yml`; all green on GitHub)
 - [x] SPDX headers / license field on every crate
 - [x] CONTRIBUTING.md, SECURITY.md
 
@@ -111,7 +111,7 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [x] Optional WASM, only via a runtime passing license policy (not wasmtime) (`tpt-vectis-wasm` runs wasmi, refuses any import, meters fuel, and checks the `step` signature. Wired into driver manifests as `execution = "wasm"`: the build loads `wasm/driver.wasm` through the sandbox and runs one step under a fuel budget. Imports fail the build.)
 - [x] Trusted native drivers (signature, ABI match, capability declaration, load-time validation, rollback) (`tpt-vectis-driver::trust::verify_native_trust` checks ABI, rollback target, and an ed25519 signature from a trusted key; no runtime loader consumes it yet)
 ### tpt-vectis-shader
-- [x] Shader compilation + backend translation (VSL, Vectis-owned, no dependencies: compiles to SPIR-V 1.0 GLCompute. Checked four ways: Khronos's reference validator `spirv-val` (v2026.4, Vulkan 1.1 target) accepts every sample program. Run it with `VECTIS_SPIRV_VAL=<path> cargo test -p tpt-vectis-shader -- --ignored`. Running it found a real problem: SPIR-V 1.0 needs an extension for storage buffers, which the drivers had been accepting anyway, so the output is now SPIR-V 1.3. Also a structural and type validator that every compiled module passes (`validate`; it covers ids, operand and result types, block structure, and merges), the CPU reference interpreter (`interp`), and real GPUs. `tpt-vectis-gpu` runs the modules through Vulkan (ash). The 7 GPU tests pass on an NVIDIA GeForce RTX 3050 and on an Intel UHD 770, where the drivers accept the SPIR-V and their results match the interpreter. Select a device with `VECTIS_GPU=<name substring>`. Run them with `cargo test -p tpt-vectis-gpu -- --ignored`. CI has no GPU, so those tests are ignored there.)
+- [x] Shader compilation + backend translation (VSL, Vectis-owned, no dependencies: compiles to SPIR-V 1.0 GLCompute. Checked four ways: Khronos's reference validator `spirv-val` (v2026.4, Vulkan 1.1 target) accepts every sample program. Run it with `VECTIS_SPIRV_VAL=<path> cargo test -p tpt-vectis-shader -- --ignored`. Running it found a real problem: SPIR-V 1.0 needs an extension for storage buffers, which the drivers had been accepting anyway, so the output is now SPIR-V 1.3. Also a structural and type validator that every compiled module passes (`validate`; it covers ids, operand and result types, block structure, and merges), the CPU reference interpreter (`interp`), and real GPUs. `tpt-vectis-gpu` runs the modules through Vulkan (ash). The 7 GPU tests pass on an NVIDIA GeForce RTX 3050 and on an Intel UHD 770, where the drivers accept the SPIR-V and their results match the interpreter. Select a device with `VECTIS_GPU=<name substring>`. Run them with `cargo test -p tpt-vectis-gpu -- --ignored`. CI runs them in the `gpu-tests` job on a self-hosted runner with the `gpu` label. That job starts once the runner is registered; until then it waits in the queue.)
 - [ ] Backend translation beyond SPIR-V (for example, to other shading languages) is not implemented
 ### tpt-vectis-tessera
 - [x] Distribute only deterministic, sandboxable, retry-safe, license-clean nodes (`classify` allow-lists tools; results are verified against the job's key, so retries are idempotent. No transport yet)
@@ -143,7 +143,7 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [x] Native dynamic drivers trusted-only unless isolated (`verify_native_trust` is the gate and refuses unsigned, untrusted, or ABI-mismatched native drivers; hotfix packs also require a signature for native drivers. No loader calls the gate yet)
 
 ## 10. Success criteria
-- [ ] Reproducible Linux build from a clean cache (CI job `reproducible-linux` runs `scripts/repro-check.sh` on ubuntu-latest; the script passes on Windows, but the job has not run on GitHub yet)
+- [x] Reproducible Linux build from a clean cache (CI job `reproducible-linux` runs `scripts/repro-check.sh` on ubuntu-latest and is green on GitHub; the same script also passes locally on Windows)
 - [x] Changing one asset rebuilds only dependent nodes (verified end to end: one changed asset gives 1 executed and 1 cached)
 - [ ] A pack loads in tpt-nova without heavy runtime import logic (tpt-nova is not in this repo)
 - [x] Driver schema mismatch detected before runtime
@@ -151,6 +151,8 @@ Status: sections 0 to 7 are implemented and tested (`cargo test --workspace` wit
 - [ ] tpt-nova can shadow-test and hot-swap it via tpt-nova-drivers (external to this repo)
 - [x] Default dependency graph passes the license policy (`vectis license check`: 78 packages, PASS; `cargo deny check` also passes)
 - [x] Games, sim, and viz domains share the same core pipeline (their manifests parse through the same core code; not yet built end to end)
+
+- [ ] GPU tests run in CI on a self-hosted runner with a Vulkan device (job `gpu-tests` is in ci.yml and runs on master pushes; the runner must be registered with the `gpu` label, and only trusted code may reach it)
 
 ## 11. Open questions / risks
 - [ ] BLAKE3 license (CC0 OR Apache-2.0, no MIT option): exception, own implementation, or stay on SHA-256 (current choice: SHA-256)
